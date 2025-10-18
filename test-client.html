@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Data WebSocket Client</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        
+        .status.connected {
+            background: #10b981;
+        }
+        
+        .status.disconnected {
+            background: #ef4444;
+        }
+        
+        .controls {
+            padding: 30px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .control-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        .control-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #059669;
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+        
+        .data-display {
+            padding: 30px;
+        }
+        
+        .data-display h2 {
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+        
+        .market-data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .market-card {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .market-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+        }
+        
+        .market-card h3 {
+            color: #667eea;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+        }
+        
+        .market-data-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #d1d5db;
+        }
+        
+        .market-data-row:last-child {
+            border-bottom: none;
+        }
+        
+        .market-data-label {
+            font-weight: 600;
+            color: #6b7280;
+        }
+        
+        .market-data-value {
+            color: #1f2937;
+            font-weight: 500;
+        }
+        
+        .price-up {
+            color: #10b981;
+        }
+        
+        .price-down {
+            color: #ef4444;
+        }
+        
+        .log-container {
+            background: #1f2937;
+            color: #10b981;
+            padding: 20px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+        }
+        
+        .timestamp {
+            color: #6b7280;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 Market Data WebSocket Client</h1>
+            <div class="status disconnected" id="status">Disconnected</div>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="wsUrl">WebSocket URL:</label>
+                <input type="text" id="wsUrl" value="ws://localhost:8081/ws" placeholder="ws://localhost:8081/ws">
+            </div>
+            
+            <div class="control-group">
+                <label for="symbols">Symbols (comma-separated):</label>
+                <input type="text" id="symbols" value="AAPL,GOOGL,BTCUSDT" placeholder="AAPL,GOOGL,MSFT">
+            </div>
+            
+            <div class="button-group">
+                <button class="btn-primary" onclick="connect()">Connect</button>
+                <button class="btn-danger" onclick="disconnect()">Disconnect</button>
+                <button class="btn-success" onclick="subscribe()">Subscribe</button>
+                <button class="btn-secondary" onclick="unsubscribe()">Unsubscribe</button>
+                <button class="btn-secondary" onclick="clearData()">Clear Data</button>
+            </div>
+        </div>
+        
+        <div class="data-display">
+            <h2>📊 Live Market Data</h2>
+            <div class="market-data-grid" id="marketData"></div>
+            
+            <h2 style="margin-top: 30px;">📝 Connection Log</h2>
+            <div class="log-container" id="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const marketDataMap = new Map();
+
+        function log(message) {
+            const logEl = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="timestamp">[${timestamp}]</span> ${message}`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function updateStatus(connected) {
+            const statusEl = document.getElementById('status');
+            if (connected) {
+                statusEl.textContent = 'Connected';
+                statusEl.className = 'status connected';
+            } else {
+                statusEl.textContent = 'Disconnected';
+                statusEl.className = 'status disconnected';
+            }
+        }
+
+        function connect() {
+            const url = document.getElementById('wsUrl').value;
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                log('Already connected');
+                return;
+            }
+
+            log('Connecting to ' + url);
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                log('✅ Connected successfully');
+                updateStatus(true);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    handleMessage(message);
+                } catch (e) {
+                    log('❌ Error parsing message: ' + e.message);
+                }
+            };
+
+            ws.onerror = (error) => {
+                log('❌ WebSocket error');
+                updateStatus(false);
+            };
+
+            ws.onclose = () => {
+                log('Connection closed');
+                updateStatus(false);
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+                log('Disconnected');
+                updateStatus(false);
+            }
+        }
+
+        function subscribe() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected');
+                return;
+            }
+
+            const symbols = document.getElementById('symbols').value.split(',').map(s => s.trim());
+            const message = {
+                action: 'subscribe',
+                symbols: symbols
+            };
+
+            ws.send(JSON.stringify(message));
+            log('📡 Subscribing to: ' + symbols.join(', '));
+        }
+
+        function unsubscribe() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected');
+                return;
+            }
+
+            const symbols = document.getElementById('symbols').value.split(',').map(s => s.trim());
+            const message = {
+                action: 'unsubscribe',
+                symbols: symbols
+            };
+
+            ws.send(JSON.stringify(message));
+            log('Unsubscribing from: ' + symbols.join(', '));
+        }
+
+        function handleMessage(message) {
+            if (message.action === 'subscribed') {
+                log('✅ Subscribed to: ' + message.symbols.join(', '));
+            } else if (message.action === 'unsubscribed') {
+                log('Unsubscribed from: ' + message.symbols.join(', '));
+            } else if (message.action === 'update') {
+                updateMarketData(message.data);
+            }
+        }
+
+        function updateMarketData(data) {
+            const symbol = data.symbol || data.Symbol;
+            marketDataMap.set(symbol, data);
+            renderMarketData();
+        }
+
+        function renderMarketData() {
+            const container = document.getElementById('marketData');
+            container.innerHTML = '';
+
+            marketDataMap.forEach((data, symbol) => {
+                const card = document.createElement('div');
+                card.className = 'market-card';
+                
+                const close = data.close || data.Close
