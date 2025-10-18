@@ -1,0 +1,73 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'market-data-cluster'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Load rules once and periodically evaluate them
+rule_files:
+  # - "alerts.yml"
+
+# Scrape configurations
+scrape_configs:
+  # API Gateway metrics
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:8080']
+        labels:
+          service: 'api-gateway'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Ingestion service metrics
+  - job_name: 'ingestion-service'
+    static_configs:
+      - targets: ['ingestion-service:8082']
+        labels:
+          service: 'ingestion'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Normalization service metrics
+  - job_name: 'normalization-service'
+    static_configs:
+      - targets: ['normalization-service:8083']
+        labels:
+          service: 'normalization'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # WebSocket service metrics
+  - job_name: 'websocket-service'
+    static_configs:
+      - targets: ['websocket-service:8081']
+        labels:
+          service: 'websocket'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # PostgreSQL exporter (optional)
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: 'postgres'
+
+  # Redis exporter (optional)
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+        labels:
+          service: 'redis'
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
